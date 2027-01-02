@@ -4,44 +4,72 @@
 \chapter{Conclusion}
 \label{ch:conclusion}
 
-\begin{guide}
-Short and honest: 1--2 pages. Do not introduce new results here.
-\end{guide}
-
 \section{Summary}
-\fillin{What you built, for whom, and the headline results (3--4 sentences).}
+
+\ProductName{} helps high-school mathematics teachers turn one trusted exam into several codes that test the same knowledge. It reads
+the source exam, describes each question with a Blueprint, lets a language model write the variants, checks them with code, and leaves
+the final decision to the teacher. The teacher can then shuffle, export and grade the exam in the same application. On a standard
+22-question exam, the system generated 64 of the 66 variants requested, and two people who solved 22 of them by hand agreed with every
+answer key. In the survey, 24 of 29 respondents said they had completed an exam, and overall satisfaction was 4.00 out of 5.
 
 \section{Goals achieved}
+
+\Cref{tab:goals-outcome} compares the goals of \cref{tab:goals} with the results of \cref{ch:eval}. All four targets were met under the
+conditions of the evaluation.
+
 \begin{table}[H]
 \centering
-\caption{Goals from Chapter 1 and outcome}
+\caption{Goals from Chapter~\ref{ch:intro} and their outcome}
 \label{tab:goals-outcome}
-\begin{tabularx}{\linewidth}{l Y l}
+\begin{tabularx}{\linewidth}{c >{\raggedright\arraybackslash}p{2.9cm} Y l}
 \toprule
-\textbf{Goal} & \textbf{Outcome (with evidence)} & \textbf{Status} \\
+\textbf{ID} & \textbf{Goal} & \textbf{Outcome} & \textbf{Status} \\
 \midrule
-G1 & \fillin{\ldots (see \cref{tab:eval-summary})} & \fillin{\met} \\
-G2 & \fillin{\ldots} & \fillin{} \\
+G1 & Easy to complete & 24 of 29 respondents (83\%) reported a complete exam, 7 of them with help; the target was 80\% (\cref{sec:eval-ux}) & \met \\
+G2 & Correct answer keys & 22 of 22 keys equal the answer found by hand (\cref{sec:eval-ai}) & \met \\
+G3 & Short waiting time & The first question was ready after 5.58 s in one measured run; the target was 10 s (\cref{sec:eval-latency}) & \met \\
+G4 & Private exams & Automated tests confirm that previewing or grading another user's exam is refused (\cref{sec:eval-security}) & \met \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \section{Lessons learned}
-\begin{guide}
-Reflect as computational thinkers: where did decomposition, abstraction, pattern recognition and algorithmic
-thinking help or fail you? What would you do differently in framing, design, teamwork or testing?
-One or two lessons per member is a good format.
-\end{guide}
+
+The four parts of computational thinking in \cref{ch:ct} also describe what the project taught the team.
+
 \begin{itemize}
-  \item \fillin{Lesson 1}
-  \item \fillin{Lesson 2}
+  \item \textbf{Decomposition made the system faster to use and easier to recover.} Because each question is processed on its own, the
+        teacher can review the first one while the next ones are generated, and a failure affects one question instead of the whole exam.
+  \item \textbf{Pattern recognition is precise but narrow.} Solvers for known families of problems give a firm answer when they
+        apply, which was the case for 23 of the 64 variants. The other variants show why a person must stay in the process.
+  \item \textbf{An abstraction is only as good as what it records.} Of the 22 variants checked by hand, 18 kept the solving method of
+        the source fully. One lost the hardest step of its question, because a velocity no longer changed sign. A Blueprint
+        therefore also has to record the condition that makes a question difficult.
+  \item \textbf{An algorithm needs a clear rule for doubt.} Checking the answer key alone was not enough, so solutions now have their own
+        checks. A check that cannot decide does not count as a pass, and the question goes to the teacher with a warning.
 \end{itemize}
 
 \section{Limitations}
-\fillin{What the product cannot do yet and what the evaluation could not show (small sample, lab setting, \ldots).}
+
+\begin{itemize}
+  \item \textbf{Equivalence.} Of the 22 variants checked by hand, 15 met every criterion, 5 had minor differences and 2 had major
+        ones. The system does not measure difficulty by itself.
+  \item \textbf{Content.} Questions with figures, essay questions and Word equations in the native format are not supported.
+  \item \textbf{Evaluation.} The benchmark covers one exam, whose questions were also used to improve the system. Only 8 of the 29
+        respondents come from mathematics education, and grading was tested on computer-made sheets only.
+\end{itemize}
+
+\Cref{sec:limitations} lists the technical limits in detail, and \cref{sec:eval-summary} the threats to validity.
 
 \section{Future work}
+
 \begin{itemize}
-  \item \fillin{Next feature or improvement, and the pain point it addresses}
-  \item \fillin{\ldots}
+  \item \textbf{Closer control of difficulty (P2).} Record the hardest step of each question in the Blueprint and check that the variant
+        keeps it. Prefer numbers that lead to simple calculations, which respondents asked for.
+  \item \textbf{More answers checked by code (P3).} Extend the solvers to more families of problems, so that fewer keys depend on the
+        teacher alone.
+  \item \textbf{Less work for the teacher (P1).} Read native Word equations, allow a generated question to be edited directly, and send a
+        notification when generation ends.
+  \item \textbf{A stronger evaluation.} Repeat the benchmark on exams that were not used during development, test with practising
+        mathematics teachers, and grade scanned paper sheets.
 \end{itemize}
