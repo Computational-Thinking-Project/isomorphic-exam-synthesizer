@@ -1,5 +1,5 @@
-% =====================================================================
-%  Chapter 3 -- System Design
+ % =====================================================================
+%  Chapter 3 -- System Design                                Owner: Nhật Quỳnh
 %  Reuse: user pipelines, component cards (Week 03), blueprint (Week 04).
 % =====================================================================
 \chapter{System Design}
@@ -58,19 +58,20 @@ LLM providers & Extract PDF and generate structured text & Document or prompt $\
 \label{fig:pipeline}
 \end{figure}
 
-\Cref{fig:pipeline} follows the main exam-creation use case (\cref{sec:uc-catalogue}). Teachers can upload DOCX,
-LaTeX, Markdown or PDF, inspect the parsed source and correct it before confirmation. Source confirmation fixes a
-revision for Blueprint preparation, and configuration creates a plan for one to four exam versions. In AI mode
-the runner generates candidates within the current review window, while shuffle-only mode copies confirmed source
-questions without an AI variant-generation call and confirms eligible clones automatically. Invalid input remains
-available for correction, and a failed Blueprint preparation must be resolved before configuration.
+\Cref{fig:pipeline} follows the main exam-creation use case (\cref{sec:uc-catalogue}). Teachers upload DOCX, LaTeX,
+Markdown or PDF and can edit parsed questions before confirmation. Invalid source content is rejected before replacing
+saved questions, and uncertain PDF uploads are reconciled through an ingestion receipt. Confirmation freezes the source
+revision for Blueprint preparation. Configuration requires Blueprint readiness and sets one to four versions. AI mode
+generates within the review window, while shuffle-only mode copies the confirmed source and confirms eligible clones
+without calling AI for variants.
 
-Review lets the teacher approve, regenerate or revert individual candidates. Preview is gated on readiness, and a
-deterministic Fisher--Yates permutation preserves the canonical data while keeping displayed questions, options and
-keys aligned. For the three-part exam form, question ordering respects the parts and true/false statements keep
-their order. Approve rechecks the preview revision and records the frozen output, Bank round and public codes in
-one database transaction (\href{\RepoURL/pull/114}{PR 114}). Export and grading subsequently read approved data,
-and reuse creates a separate session from a chosen Bank source.
+Review supports individual approval, regeneration and revert. Preview requires readiness. A deterministic Fisher-Yates
+permutation preserves canonical data and aligns displayed questions, options and keys. In three-part exams, question
+ordering respects the parts and true/false statements keep their order. Approve rechecks the preview revision and saves
+the snapshot, Bank round and public codes atomically (\href{\RepoURL/pull/114}{PR 114}). Export stores a private ZIP.
+For OMR, the browser recognises marks, sends the answers for grading against the approved snapshot and builds the CSV
+from the returned results. Bank reuse creates a separate session from an approved source or version, routes unprepared
+sources through Stage 1 for confirmation or Blueprint preparation, and sends ready sources directly to configuration.
 
 % ---------------------------------------------------------------------
 \section{Class diagram}
@@ -83,10 +84,11 @@ and reuse creates a separate session from a chosen Bank source.
 \label{fig:class}
 \end{figure}
 
-\Cref{fig:class} selects the classes that connect a confirmed source to a validated candidate. The service depends
-on a \texttt{JsonGateway} protocol, implemented by provider adapters, and a validator. The returned
-\texttt{QuestionResult} may contain a generated question or an error, so the caller can represent an unfinished
-slot without inventing a candidate. Persistent table relationships are presented separately in \cref{sec:data-model}.
+\Cref{fig:class} connects the confirmed \href{\RepoURL/blob/037231f0/backend/app/models/schemas.py}{source model}
+to the \href{\RepoURL/blob/037231f0/backend/app/services/generation/service.py}{generation service},
+\href{\RepoURL/blob/037231f0/backend/app/services/ai/gateway.py}{gateway} and validator. The
+\href{\RepoURL/blob/037231f0/backend/app/models/generation.py}{\texttt{QuestionResult}} records a candidate or error.
+\Cref{sec:data-model} describes persistent relationships.
 
 \begin{table}[H]
 \centering
@@ -108,18 +110,13 @@ slot without inventing a candidate. Persistent table relationships are presented
 \end{tabularx}
 \end{table}
 
-{\small Source: \href{\RepoURL/blob/037231f0/backend/app/models/generation.py}{generation models},
-\href{\RepoURL/blob/037231f0/backend/app/models/schemas.py}{source model},
-\href{\RepoURL/blob/037231f0/backend/app/services/generation/service.py}{generation service} and
-\href{\RepoURL/blob/037231f0/backend/app/services/ai/gateway.py}{gateway protocol}.}
-
 % ---------------------------------------------------------------------
 \section{Sequence diagram of the main use case}
 \label{sec:sequence}
 
 \begin{figure}[H]
 \centering
-\resizebox{\linewidth}{!}{\input{figures/src/ch3_sequence}}
+\resizebox{0.96\linewidth}{!}{\input{figures/src/ch3_sequence}}
 \caption{AI generation of a question slot, with durable writes before notification.}
 \label{fig:sequence}
 \end{figure}
@@ -160,6 +157,7 @@ Input & PDF bytes for extraction. Confirmed source, Blueprint, variation policy,
 Output & Schema-constrained questions, answer keys and worked solutions. The application attaches identifiers and provenance. \\
 Validation & Structural and logical checks, solution consistency and CAS recomputation for supported mathematical forms. Unresolved cases can carry a teacher-review warning. \\
 Recovery & At most four candidate attempts (initial call and up to three further calls, including repair), bounded provider calls and eligible confirmed-source fallback. \\
+AI usage / cost & The final generation benchmark counted 63 requests for 22 source questions (\cref{sec:eval-other}). Monetary cost was not measured in that run. \\
 \bottomrule
 \end{tabularx}
 \end{table}
