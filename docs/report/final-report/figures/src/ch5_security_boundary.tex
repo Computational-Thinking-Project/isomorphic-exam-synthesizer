@@ -1,0 +1,28 @@
+% Security boundaries for the implementation at dev@d109f44.
+\begin{tikzpicture}[
+  every node/.style={font=\sffamily\scriptsize,align=center},
+  core/.style={draw=fitblue,fill=white,rounded corners=3pt,line width=0.7pt,
+    text width=3.1cm,minimum height=1.05cm,inner sep=4pt},
+  ext/.style={core,draw=teal!75!black,fill=teal!6},
+  gate/.style={core,draw=fillred!80,fill=fillred!5},
+  arrow/.style={->,>=latex,draw=black!75,line width=0.65pt},
+  both/.style={<->,>=latex,draw=black!75,line width=0.65pt},
+  internal/.style={arrow,dashed,draw=teal!75!black},
+  note/.style={font=\sffamily\tiny,fill=white,inner sep=1pt}
+]
+\node[core,fill=fitpale] (browser) at (0,0) {\textbf{Teacher browser}\\Google sign-in / session};
+\node[ext] (auth) at (5.0,0) {\textbf{Supabase Auth}\\OAuth and identity};
+\node[gate] (api) at (0,-2.15) {\textbf{FastAPI}\\Verify token and owner};
+\node[ext] (db) at (10,-2.15) {\textbf{PostgreSQL / Storage}\\RLS and private objects};
+\node[core] (client) at (5.0,-2.15) {\textbf{User-scoped client}\\JWT and owner policies};
+\node[core] (worker) at (5.0,-4.15) {\textbf{Internal worker / RPC}\\Service role on server};
+\draw[both] (browser) -- node[note,above]{OAuth / session} (auth);
+\draw[arrow] (browser) -- node[note,right]{Bearer JWT} (api);
+\draw[both] (api.north east) -- ++(0,0.38) -| node[note,pos=0.42,above]{verify token} (auth.south);
+\draw[arrow] (api) -- node[note,above]{verified identity} (client);
+\draw[arrow] (client) -- node[note,above]{user JWT} (db);
+\draw[internal] (api.south) |- (worker.west);
+\draw[internal] (worker.east) -| node[note,pos=0.25,below]{scoped operations} (db.south);
+\node[anchor=west,font=\sffamily\tiny,text=black!70] at (-1.72,-5.12) {
+  Red: API security gate \quad Teal: identity and storage \quad Dashed teal: internal privileged path};
+\end{tikzpicture}
