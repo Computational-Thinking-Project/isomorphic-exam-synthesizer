@@ -48,9 +48,8 @@
 \label{ch:test}
 
 This chapter checks whether \ProductName\ works as specified. How well it serves teachers is a separate question,
-answered in \cref{ch:eval}. All results below refer to the \texttt{dev} branch at commit \texttt{a9b2b04e}
-(16 December 2026) unless a table says otherwise. Later commits on that branch, up to 22 December, changed only the
-report. \fillin{Re-run on the submitted build and update the commit.}
+answered in \cref{ch:eval}. All results below refer to the \texttt{dev} branch at commit \texttt{01854002}
+(1 January 2027). Later commits up to 2 January changed only the report.
 
 % ---------------------------------------------------------------------
 \section{Test strategy}
@@ -69,17 +68,17 @@ repeatable and free of AI cost. \Cref{tab:test-levels} shows the levels.
 \toprule
 \textbf{Level} & \textbf{What is checked} & \textbf{How} & \textbf{\# tests} \\
 \midrule
-Unit and component & Parsers, Blueprint, generation, validators, shuffling, export, AI gateway & pytest with a mock AI client & 2,791 \\
-API and security & HTTP routes, ownership, authentication, CORS, rate limits & pytest with FastAPI test client and a fake database & 1,164 \\
-Database integration & Migrations, stored procedures, row-level security, concurrent writes & pytest; most cases need a disposable PostgreSQL & 898 \\
-Frontend & Screen state, API calls, answer-sheet recognition, grading & Node test runner & 1,319 \\
-System, end to end & Upload, generate, review, shuffle, export, grade & Manual, on the final build & \fillin{N} \\
-Acceptance & Acceptance criteria of \cref{sec:acceptance} & Manual, with users & \fillin{N} \\
+Unit and component & Parsers, Blueprint, generation, validators, shuffling, export, AI gateway & pytest with a mock AI client & 3,109 \\
+API and security & HTTP routes, ownership, authentication, CORS, rate limits & pytest with FastAPI test client and a fake database & 1,170 \\
+Database integration & Migrations, stored procedures, row-level security, concurrent writes & pytest; most cases need a disposable PostgreSQL & 903 \\
+Frontend & Screen state, API calls, answer-sheet recognition, grading & Node test runner & 1,333 \\
+System, end to end & Upload, generate, review, shuffle, export, grade & Through the web interface, with real Gemini calls & 2 runs \\
+Acceptance & Acceptance criteria of \cref{sec:acceptance} & Automated cases and TC-14 & 7 criteria \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Backend tests are grouped by test folder. The first three rows add up to the 4,853 tests that pytest collects. A folder
+Backend tests are grouped by test folder. The first three rows add up to the 5,182 tests that pytest collects. A folder
 can mix levels, so the split is approximate while the total is exact.
 
 % ---------------------------------------------------------------------
@@ -87,7 +86,7 @@ can mix levels, so the split is approximate while the total is exact.
 \label{sec:scenarios}
 
 The scenarios in \cref{tab:scenarios} follow the main workflow and give most of the space to error paths.
-\fillin{Match the use-case names with the IDs in \cref{tab:uc-catalogue} once Chapter 2 is final.}
+Use-case numbers refer to \cref{tab:uc-catalogue}.
 
 \begin{table}[H]
 \centering
@@ -98,17 +97,17 @@ The scenarios in \cref{tab:scenarios} follow the main workflow and give most of 
 \toprule
 \textbf{ID} & \textbf{Scenario} & \textbf{Use case} & \textbf{Expected behaviour} \\
 \midrule
-TS-01 & A well-formed Word exam is uploaded & Import exam & Questions, options and keys are saved \\
-TS-02 & A file of an unsupported type is uploaded & Import exam & Rejected with a clear message \\
-TS-03 & The source exam has a question without a key & Import exam & Rejected; nothing is written to the database \\
-TS-04 & The AI returns two identical options & Generate variants & The candidate is rejected and retried \\
-TS-05 & The AI marks the wrong option as correct & Generate variants & The validator rejects the candidate \\
-TS-06 & Gemini answers with HTTP 503 & Generate variants & Another API key is tried within the same budget \\
-TS-07 & A question has not been approved yet & Preview, export & The operation is refused \\
+TS-01 & A well-formed Word exam is uploaded & UC-01 Import exam & Questions, options and keys are saved \\
+TS-02 & A file of an unsupported type is uploaded & UC-01 Import exam & Rejected with a clear message \\
+TS-03 & The source exam has a question without a key & UC-01 Import exam & Rejected; nothing is written to the database \\
+TS-04 & The AI returns two identical options & UC-02 Generate variants & The candidate is rejected and retried \\
+TS-05 & The AI marks the wrong option as correct & UC-02 Generate variants & The validator rejects the candidate \\
+TS-06 & Gemini answers with HTTP 503 & UC-02 Generate variants & Another API key is tried within the same budget \\
+TS-07 & A question has not been approved yet & UC-04 Approve, UC-05 Export & The operation is refused \\
 TS-08 & A teacher opens another teacher's exam & All & Access is refused \\
-TS-09 & A user sends too many generation requests & Generate variants & HTTP 429 with a waiting time \\
-TS-10 & An answer sheet is rotated or damaged & Grade sheets & Rotation is corrected; damaged sheets are held for review \\
-TS-11 & The sheet reader hangs on one page & Grade sheets & It restarts and continues with the next page \\
+TS-09 & A user sends too many generation requests & UC-02 Generate variants & HTTP 429 with a waiting time \\
+TS-10 & An answer sheet is rotated or damaged & UC-07 Grade sheets & Rotation is corrected; damaged sheets are held for review \\
+TS-11 & The sheet reader hangs on one page & UC-07 Grade sheets & It restarts and continues with the next page \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -117,9 +116,10 @@ TS-11 & The sheet reader hangs on one page & Grade sheets & It restarts and cont
 \section{Test cases}
 \label{sec:testcases}
 
-\Cref{tab:testcases} lists the most important cases. Each one is an automated test in the repository. The backend cases
-were run again for this report on 29 December 2026. The two frontend cases (TC-12 and TC-13) are taken from the
-continuous integration run. The location of the full suite is given in \cref{app:testsheet}.
+\Cref{tab:testcases} lists the most important cases. TC-01 to TC-13 are automated tests in the repository. The
+backend cases were run again for this report on 2 January 2027, and the two frontend cases (TC-12 and TC-13) are taken
+from the continuous integration run. TC-14 and TC-15 were run in the web interface and are described in \cref{sec:e2e}. The location of
+the full suite is given in \cref{app:testsheet}.
 
 \begin{small}
 \begin{longtable}{>{\raggedright\arraybackslash}p{1.2cm} >{\raggedright\arraybackslash}p{3.7cm} >{\raggedright\arraybackslash}p{3.5cm} >{\raggedright\arraybackslash}p{3.7cm} p{1.1cm}}
@@ -145,10 +145,41 @@ TC-10 & Send generation requests repeatedly (TS-09) & 11th request in the window
 TC-11 & Grade a batch, then correct one mark & Batch with hand-computed scores & Scores equal the hand-graded ones & \pass \\
 TC-12 & Read a rotated sheet (TS-10) & Same sheet at four right-angle rotations & Same answers at every angle & \pass \\
 TC-13 & Read a batch with a stuck page (TS-11) & One page exceeds the time limit & Reader restarts, no result leaks into the next page & \pass \\
-TC-14 & Run the whole workflow by hand & \fillin{final build, 20-question exam} & \fillin{exam exported and graded} & \fillin{} \\
+TC-14 & Run the whole workflow in the web interface, from import to grading & 22-question exam in the national format, two codes, six filled sheets & Every key matches its printed exam; all six scores are correct & \pass \\
+TC-15 & Run the workflow in shuffle-only mode & Same exam, two codes & Exam approved and exported & \pass \\
 \bottomrule
 \end{longtable}
 \end{small}
+
+% ---------------------------------------------------------------------
+\section{End-to-end run}
+\label{sec:e2e}
+
+TC-14 follows one exam through the whole product. It ran on 2 January 2027 in a browser, with the code of this chapter's
+commit, a private local database with the same schema and real calls to Gemini. \Cref{tab:e2e} gives the result of each step.
+
+\begin{table}[H]
+\centering
+\caption{Result of the end-to-end run (TC-14)}
+\label{tab:e2e}
+\small
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{3.2cm} Y}
+\toprule
+\textbf{Step} & \textbf{Use case} & \textbf{Result} \\
+\midrule
+1 & UC-01 Import exam & 22 of 22 questions read, in three parts (12 multiple choice, 4 true/false, 6 short answer) \\
+2 & UC-02 Generate variants & 44 of 44 variants produced for codes 101 and 102; temporary HTTP 503 replies from Gemini were retried without action from the user \\
+3 & UC-03 Review variants & 44 of 44 approved. The 12 short-answer variants carried the warning that the system could not check the answer by itself \\
+4 & UC-04 Approve exam & Question order shuffled and the exam locked \\
+5 & UC-05 Export exam & One ZIP file with two exams, the answer key, the solutions and the answer sheet. All 44 printed answers were recomputed and match the key \\
+6 & UC-07 Grade sheets & Six computer-filled sheets, three per code: 6 of 6 read, and all six scores equal the scores worked out from the key. The CSV file holds the same scores \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The run also exposed one printing defect. A decimal comma inside a formula, as in $e^{0{,}3t}$, appears in the PDF with its
+\LaTeX\ braces, as \texttt{0\{,\}3t}. The value can still be read and the key is not affected, but a teacher would have to
+correct it. It is listed as open in \cref{sec:bugs}.
 
 % ---------------------------------------------------------------------
 \section{Automated tests and continuous integration}
@@ -159,24 +190,29 @@ GitHub Actions runs the backend and frontend suites, static analysis and the Doc
 
 \begin{table}[H]
 \centering
-\caption{Continuous integration results at commit \texttt{a9b2b04e}}
+\caption{Continuous integration results at commit \texttt{01854002}}
 \label{tab:ci}
 \small
 \begin{tabularx}{\linewidth}{l r r r Y}
 \toprule
 \textbf{Part} & \textbf{Passed} & \textbf{Failed} & \textbf{Skipped} & \textbf{Notes} \\
 \midrule
-Backend & 3,954 & 0 & 464 & Skipped cases mainly need PostgreSQL or a live service \\
-Frontend & 1,319 & 0 & 0 & \\
-Static analysis & \multicolumn{3}{c}{\pass} & Ruff, mypy on 155 source files, frontend lint and build \\
+Backend & 4,234 & 0 & 471 & Skipped cases mainly need PostgreSQL or a live service \\
+Frontend & 1,333 & 0 & 0 & \\
+Static analysis & \multicolumn{3}{c}{\pass} & Ruff, mypy on 163 source files, frontend lint and build \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-The skipped cases matter: 3,954 passing tests do \emph{not} mean that CI covers every database path. The database
-tests are run separately against a disposable PostgreSQL instance. The group covering export snapshots, exam
-finalisation and the exam bank passed with 27 tests and 15 subtests, and none were skipped. Code coverage was not measured.
-\fillin{Optional: run \texttt{pytest --cov} and report the percentage.}
+The skipped cases matter: 4,234 passing tests do \emph{not} mean that CI covers every database path. The database tests were
+therefore run separately on 2 January 2027 against disposable PostgreSQL instances. In that run 829 passed and 52 failed. We
+looked into the failures and found no fault in the product. In 37 cases the test double or the table setup is older than the
+code it tests. The other 15 expect the permissions and error messages of an earlier schema. The current schema is stricter: in a
+direct check it refused every attempt by a signed-in user to create, approve or reassign an exam outside the intended procedures.
+These tests still have to be updated, because CI skips them and did not show that they were out of date.
+
+The default backend run covers 88\% of the 18,865 statements in the application code. Among the main
+service modules it ranges from 79\% (Blueprint) to 95\% (AI gateway).
 
 \Cref{lst:pytest} shows a typical test. It feeds the generator a fake AI reply with a repeated option and expects a
 refusal.
@@ -199,24 +235,33 @@ def test_generator_detects_duplicate_options():
 \section{Defects found and fixed}
 \label{sec:bugs}
 
-Defects were handled through GitHub issues and pull requests, but the team did not record a severity for each one.
-\Cref{tab:bugs} therefore has to be completed by going through that history.
+Defects were handled through GitHub pull requests. By 2 January 2027 the team had merged 188 pull requests, and 37 of them
+have a title that marks them as a fix. \Cref{tab:bugs} groups these 37 by the part of the product they repaired. One pull request can
+fix several defects: \href{\RepoURL/pull/166}{pull request 166} alone closed 18.
 
 \begin{table}[H]
 \centering
-\caption{Defect summary}
+\caption{Merged fixes by area}
 \label{tab:bugs}
-\begin{tabular}{l c c c}
+\small
+\begin{tabularx}{\linewidth}{l r Y}
 \toprule
-\textbf{Severity} & \textbf{Found} & \textbf{Fixed} & \textbf{Open} \\
+\textbf{Area} & \textbf{Fixes} & \textbf{Typical defect} \\
 \midrule
-Critical & \fillin{} & \fillin{} & \fillin{} \\
-High     & \fillin{} & \fillin{} & \fillin{} \\
-Medium   & \fillin{} & \fillin{} & \fillin{} \\
-Low      & \fillin{} & \fillin{} & \fillin{} \\
+Screens and layout & 11 & Layout broken on phones; login page crash in production \\
+AI access and generation & 8 & API keys retired after a short outage; incomplete exams \\
+Review and approval & 5 & An approval lost when the network reply did not arrive \\
+Source import and database & 5 & Exams without worked solutions were refused \\
+Mathematical validation & 4 & A wrong answer key was accepted \\
+Export & 3 & Vietnamese letters or integrals printed wrongly \\
+Team tooling & 1 & The report import stopped running on schedule \\
+\midrule
+\textbf{Total} & \textbf{37} & \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \end{table}
+
+One defect is open: the decimal comma found in \cref{sec:e2e}.
 
 Three defects changed how the team works:
 

@@ -34,9 +34,9 @@ Anonymised responses: \path{docs/evaluation/data/survey.csv}.
 
 \chapter{Full Test Case Sheet}
 \label{app:testsheet}
-The automated tests are the full test sheet. They are stored in the repository under \path{backend/tests/} and next to
+The automated tests are the full test sheet for TC-01 to TC-13. They are stored in the repository under \path{backend/tests/} and next to
 the source files in \texttt{frontend/} (\texttt{*.test.js}). The result of each run is kept in GitHub Actions.
-\fillin{Add the manual end-to-end and acceptance test sheet for the final build.}
+The files of the end-to-end run (TC-14 and TC-15) are in \path{docs/evaluation/e2e-2027-01-02/}.
 
 \chapter{Prompts and AI Configuration}
 \label{app:prompts}
@@ -60,7 +60,7 @@ them for, and how you checked the output. Undisclosed use is treated as misrepre
 \toprule
 \textbf{Tool} & \textbf{Used for} & \textbf{How we verified it} \\
 \midrule
-Claude & Checking answer keys during development (results not used in this report); drafting Chapters 8 and 9 and the figure script & Numbers taken from stored data; \fillin{author's review} \\
+Claude & Checking answer keys during development (results not used in this report); operating the browser and recomputing the 44 answers in TC-14; drafting Chapters 8 and 9 and the figure script & Numbers taken from stored data; \fillin{author's review} \\
 OpenAI Codex & Docker setup and parts of the AI service code, as recorded in \path{docs/ai-use-log.md} & Tests, static analysis, team review \\
 \fillin{other tools} & \fillin{what each member used them for} & \fillin{how it was checked} \\
 \bottomrule
