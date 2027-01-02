@@ -4,240 +4,431 @@
 \chapter[Computational Thinking: From Exam to Blueprint]{Computational Thinking:\\ From Exam to Blueprint}
 \label{ch:ct}
 
-This chapter shows how computational thinking turns ``write another version of this exam'' into a problem that a computer and a
-teacher can solve together. \Cref{ch:theory} explains the ideas, \cref{ch:design} the architecture and \cref{ch:impl} the code. One
-short-answer question from the standard exam form serves as the running example:
-
-\begin{tcolorbox}[colback=white, colframe=fitblue, boxrule=0.6pt, arc=2pt]
-\textbf{Source question.} Calculate the area of the region bounded by the curves $y = x^2$ and $y = x$. Round the result to two
-decimal places. \hfill \textbf{Key:} 0.17
-\end{tcolorbox}
+This chapter explains how the four pillars of Computational Thinking---decomposition, pattern recognition, abstraction, and
+algorithmic thinking~\cite{wing2006ct}---are applied to transform the open-ended task ``generate isomorphic versions of
+an existing examination'' into a well-defined computational problem. Rather than treating variant creation as a single
+unconstrained text-generation prompt, the project separates structural units, recurring mathematical patterns,
+invariant specifications, and bounded verification procedures. \Cref{ch:theory} introduces the underlying literature,
+\cref{ch:design} presents the software architecture, \cref{ch:data} details the data model, and \cref{ch:impl} documents
+the implemented code.
 
 % ---------------------------------------------------------------------
 \section{Decomposition}
 \label{sec:ct-decomposition}
 
-The problem is split in two ways: by the structure of an exam, and by the steps of the work.
+\subsection{Rationale for decomposing isomorphic exam generation}
 
-\textbf{Structure of an exam.} An exam has up to three parts, each part has questions of one type, and each question carries its own
-text, key and worked solution (\cref{fig:ct-structure}). The question is the unit of work: it can be generated, checked, reviewed and replaced
-without touching the others.
+Applying decomposition~\cite{wing2006ct} to isomorphic exam synthesis is motivated by four characteristics of the
+problem domain:
+
+\begin{itemize}
+  \item \textbf{Distinct responsibilities and constraints.} The problem combines five different tasks: normalising
+        heterogeneous source files, preserving pedagogical intent and solving structure across variants, verifying
+        mathematical correctness, assembling multiple exam codes without unintended content duplication, and
+        synchronising displayed question numbers, answer keys, and worked solutions after question shuffling.
+  \item \textbf{Different computational natures.} Rewriting question wording and parameters is an open-ended,
+        probabilistic task suited to a language model. By contrast, checking option distinctness, evaluating algebraic
+        expressions, and permuting question order are deterministic tasks. Automated mathematical checking is reliable
+        only within the expression classes and rules supported by the symbolic engine; unresolved cases must be routed
+        to human review rather than treated as proven correct.
+  \item \textbf{Error propagation risk.} If a single monolithic process parsed raw files, invented new parameters,
+        computed answers, and reordered papers at once, an early defect---such as a misparsed exponent or an arithmetic
+        slip---would propagate across all exam versions and be difficult to isolate.
+  \item \textbf{Traceable inputs, outputs, and local recovery.} Splitting the problem into subproblems with explicit
+        contracts allows each unit to be validated independently, enables targeted regeneration at a single
+        \texttt{(version, question)} slot when an error occurs, and preserves consistency across stems, options, keys,
+        and solutions.
+\end{itemize}
+
+\subsection{Structural and lifecycle decomposition}
+
+The problem is decomposed along two complementary dimensions: \emph{what entities constitute an exam} (structural
+decomposition) and \emph{through which stages those entities are processed} (lifecycle decomposition).
+
+\textbf{Structural decomposition.} At the session level, a confirmed source set $S = \{q_1, q_2, \dots, q_M\}$ is used
+to produce $N$ isomorphic exam versions $V = \{V_1, V_2, \dots, V_N\}$ (one to four versions in the implemented
+product). Consistent with Vietnam's 2025 national high-school graduation examination format~\cite{moet2024format}, an
+exam is organised into up to three parts by question type: Part~I (single-choice multiple choice with four options),
+Part~II (true/false with four statements), and Part~III (short numeric answer) (\cref{fig:ct-structure}). Each
+question is the atomic unit of generation, validation, and review: it carries a canonical stem, options or statements (if
+applicable), a canonical answer key, and a canonical worked solution. Along the horizontal axis across versions,
+\texttt{generate\_variant} mode requires variants of the same source question $q_i$ to differ in mathematical content,
+whereas \texttt{shuffle\_only} mode clones the confirmed source (\texttt{ClonedSource}) and differentiates versions
+through ordering. Along the vertical axis within each version $V_k$, questions are ordered deterministically within
+their respective parts.
 
 \begin{figure}[H]
 \centering
 \resizebox{0.86\linewidth}{!}{\input{figures/src/ch3_exam_structure}}
-\caption{An exam broken down into parts, questions and the contents of a question}
+\caption{Structural decomposition of an examination into parts, questions, and canonical question components.}
 \label{fig:ct-structure}
 \end{figure}
 
-\textbf{Steps of the work.} The work is a chain of smaller problems in which the output of one step is the input of the next
-(\cref{tab:ct-steps}).
+\textbf{Lifecycle decomposition.} Processing is organised into three core stages followed by downstream consumption
+(\cref{tab:ct-steps}):
+\begin{enumerate}
+  \item \textbf{Stage~1 (Source preparation).} Raw input files are parsed into canonical questions, checked for basic
+        structural integrity, and confirmed by the teacher, freezing the source before specification extraction.
+  \item \textbf{Stage~2 (Isomorphic generation).} A \texttt{Computational Blueprint} is extracted for each confirmed
+        source question. Depending on the selected mode, each \texttt{(version, question)} slot either receives a
+        cloned source (\texttt{ClonedSource}) or undergoes AI variant generation and multi-tier validation, returning
+        one of the conceptual outcome labels \texttt{VerifiedVariant}, \texttt{CandidatePendingHumanReview},
+        \texttt{Fallback}, or \texttt{Error} (these five names are conceptual algorithmic labels rather than literal
+        Python class names, abstracting the persisted slot result kinds and warning/error flags detailed in
+        \cref{ch:design,ch:impl}).
+  \item \textbf{Stage~3 (Review and approval).} The teacher inspects every slot, approves acceptable items, or triggers
+        targeted regeneration on eligible AI-generated or fallback slots. Once all canonical questions are approved,
+        deterministic question shuffling and synchronisation of displayed question numbers, answer keys, and worked
+        solutions produce the final presentation data, which is locked into an immutable \texttt{Approved Snapshot}.
+  \item \textbf{Downstream workflow.} Printable exam packages and answer keys are exported from the \texttt{Approved
+        Snapshot}; pilot optical mark recognition (OMR) grading consumes the same locked keys without participating in
+        variant synthesis, and the Exam Bank enables reuse of approved sources across sessions.
+\end{enumerate}
 
 \begin{table}[H]
 \centering
-\caption{The problem split into steps}
+\caption{Lifecycle decomposition into conceptual stages, contracts, and quality gates}
 \label{tab:ct-steps}
 \small
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.1cm} Y Y l}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.5cm} Y Y >{\raggedright\arraybackslash}p{2.4cm}}
 \toprule
-\textbf{Step} & \textbf{Input $\rightarrow$ output} & \textbf{Question it answers} & \textbf{Done by} \\
+\textbf{Stage} & \textbf{Input $\rightarrow$ output} & \textbf{Core question answered} & \textbf{Gate / role} \\
 \midrule
-Read & Exam file $\rightarrow$ confirmed source questions & What does the original exam say? & Code or AI, teacher \\
-Describe & Source question $\rightarrow$ Blueprint & What makes this question the same question? & AI, code \\
-Generate & Blueprint $\rightarrow$ candidate variants & What else could be asked in the same way? & AI \\
-Check & Candidate $\rightarrow$ validated variant or reasons for refusal & Is the mathematics consistent? & Code \\
-Review & Validated variant $\rightarrow$ approved question & Is it good enough for the class? & Teacher \\
-Assemble & Approved questions $\rightarrow$ exam codes and keys & Which student gets which order? & Code \\
-Grade & Marked sheets $\rightarrow$ scores & Which answers match the key of that code? & Code \\
+Stage~1: Source preparation & Raw exam file $\rightarrow$ confirmed canonical source & What does the original exam ask and answer? & Teacher confirmation freezes source \\
+Stage~2: Generation & Confirmed source $\rightarrow$ Blueprint and typed slot outcomes & What variants preserve the assessment goal? & Multi-tier validator + bounded retry \\
+Stage~3: Review \& approval & Slot candidates $\rightarrow$ locked \texttt{Approved Snapshot} & Are all slots pedagogically sound and ordered? & 100\% teacher approval before lock \\
+Downstream: Export \& OMR & \texttt{Approved Snapshot} $\rightarrow$ exam files and scores & How are papers delivered and graded consistently? & Read-only snapshot consumption \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Two steps act as gates. Generation starts only after the teacher confirms the source, and the source is then frozen, so every later step
-works on the same text. Export and grading start only after every question is approved, and they use a frozen copy of the exam, so the printed
-paper and the key cannot drift apart.
+Structural and lifecycle decomposition complement each other: structural decomposition defines the invariant data
+boundaries (source, Blueprint, canonical variant, presentation paper), whereas lifecycle decomposition places quality
+gates and feedback loops along those boundaries. In particular, an automated validation failure triggers a local retry
+within Stage~2, whereas a teacher rejection in Stage~3 triggers targeted regeneration back into Stage~2 for that
+specific slot without disturbing already-approved questions.
 
 % ---------------------------------------------------------------------
 \section{Pattern recognition}
 \label{sec:ct-patterns}
 
-Exam questions look different on paper but fall into a limited number of families. A family shares a goal and a solving method, and only
-the data change. \Cref{tab:ct-families} shows three families from the benchmark of \cref{sec:eval-ai}.
+\subsection{Product scope versus Blueprint representational scope}
+
+It is important to distinguish four scope levels in the project:
+\begin{enumerate}
+  \item \textbf{General Blueprint schema.} At the conceptual level, the Blueprint structure is designed to represent
+        multiple STEM subjects and diverse response formats.
+  \item \textbf{Implemented product scope.} The delivered application targets high-school algebra and calculus questions
+        representable in text and \LaTeX\ formulas across the three national exam types~\cite{moet2024format}:
+        four-option single-choice, four-statement true/false, and short numeric answer. Questions relying on geometric
+        diagrams, figures, or external graphs are out of scope.
+  \item \textbf{Automated symbolic checking scope.} A dedicated answer solver performs deterministic symbolic
+        recomputation across 11 recognised algebra and calculus families (such as derivatives, integrals, logarithms,
+        and sequences) for single-choice stems, complemented by separate equation, function-statement, and rounding
+        checks for typed question items within a bounded timeout; questions outside those patterns are flagged with a
+        warning for teacher verification.
+  \item \textbf{Evaluated benchmark scope.} In \cref{sec:eval-ai}, AI generation quality, answer-key correctness, and
+        isomorphism are evaluated on the 22-question standard 12/4/6 national exam form, whereas a separate 20-question
+        multiple-choice set is used for lookahead latency and synthetic OMR tests in \cref{ch:eval}.
+\end{enumerate}
+
+\Cref{tab:ct-families} illustrates three recurring mathematical families from the project's benchmark (\cref{sec:eval-ai}),
+showing how a shared solving method persists while numerical data vary.
 
 \begin{table}[H]
 \centering
-\caption{Three question families, with the source and two generated variants}
+\caption{Three recurring mathematical families with source questions and generated variants}
 \label{tab:ct-families}
 \small
-\renewcommand{\arraystretch}{1.35}
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.0cm} Y Y Y}
+\renewcommand{\arraystretch}{1.3}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.1cm} Y Y Y}
 \toprule
 \textbf{Family and method} & \textbf{Source} & \textbf{Variant 1} & \textbf{Variant 2} \\
 \midrule
-Vertical asymptote: find the zero of the denominator & $y=\frac{3x-1}{x-2}$\newline key $x=2$ & $y=\frac{2x+1}{x-1}$\newline key $x=1$ &
+Vertical asymptote: locate denominator zero & $y=\frac{3x-1}{x-2}$\newline key $x=2$ & $y=\frac{2x+1}{x-1}$\newline key $x=1$ &
 $y=\frac{4x-3}{x+1}$\newline key $x=-1$ \\
-Exponential inequality: write both sides with the same base & $2^{2x}<8$\newline key $\left(-\infty;\frac{3}{2}\right)$ & $3^{3x}<27$\newline key $(-\infty;1)$ &
+Exponential inequality: rewrite with common base & $2^{2x}<8$\newline key $\left(-\infty;\frac{3}{2}\right)$ & $3^{3x}<27$\newline key $(-\infty;1)$ &
 $2^{3x}<64$\newline key $(-\infty;2)$ \\
-Area between two curves: find the bounds, then integrate & $y=x^2$ and $y=x$\newline key 0.17 & $y=2x^2$ and $y=2x$\newline key 0.33 & $y=x^2-1$ and $y=0$\newline key 1.33 \\
+Area between curves: intersect, then integrate & $y=x^2$ and $y=x$\newline key $0.17$ & $y=2x^2$ and $y=2x$\newline key $0.33$ & $y=x^2-1$ and $y=0$\newline key $1.33$ \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Recognising patterns helps in two places:
-\begin{itemize}
-  \item \textbf{When writing.} The three question types each have a fixed form, so the model fills a known structure instead of
-        writing free text.
-  \item \textbf{When checking.} If a question belongs to one of 11 known families, code can solve it again and compare the result with the key. Outside
-        these families, the key is left for the teacher to confirm.
-\end{itemize}
+\subsection{Reasoning structure and distractor error patterns}
+
+Within a mathematical family, a solution forms a conceptual \emph{Reasoning DAG} (directed acyclic graph) of
+dependencies from given quantities through intermediate values to the target quantity, rather than necessarily a single
+linear chain. Separating this invariant reasoning graph from parameter values ensures that generated variants preserve
+the intended sequence of cognitive operations. For multiple-choice items, distractors are informed by pedagogical
+error patterns (for example, confusing an extremum's coordinate $x_{\min}$ with its value $y_{\min}$, or reversing a
+derivative sign), drawing on item-model principles in automatic item generation~\cite{gierl2012role}. These error models
+serve as structured design guidance rather than claims of empirical student-misconception mining.
+
+\subsection{Operational definition of isomorphism}
+
+Formal mathematical isomorphism requires a structure-preserving bijection, which is too strict for natural-language
+exam items. In this project, ``isomorphic'' is defined operationally as \emph{assessment equivalence} along four
+criteria: (1)~\textbf{target knowledge equivalence} (testing the same concept or skill), (2)~\textbf{mathematical
+structure equivalence} (preserving function family, degree, and non-degeneracy conditions), (3)~\textbf{reasoning
+process equivalence} (requiring corresponding solution steps without shortcuts), and (4)~\textbf{expected cognitive
+workload equivalence} (comparable step count and arithmetic complexity, such as preserving integer roots). Crucially,
+these operational criteria are distinct from \emph{psychometric difficulty equivalence} (empirical equal difficulty across
+student cohorts). Matching solution steps and expected workload does not guarantee equal empirical
+difficulty~\cite{bejar2003feasibility,lathrop2017cloning}; because the project did not conduct large-scale psychometric
+calibration on student cohorts, psychometric equivalence remains unverified, and assessment equivalence is evaluated
+through human review in \cref{sec:eval-ai}.
 
 % ---------------------------------------------------------------------
 \section{Abstraction and the Computational Blueprint}
 \label{sec:ct-abstraction}
 
-Abstraction keeps what matters and hides the rest. For this problem, what matters is the answer to one question: \emph{what must stay
-true for the new question to replace the old one?} The Blueprint records that answer as data. \Cref{tab:ct-blueprint} shows the Blueprint
-of the running example.
+\subsection{Why an intermediate representation is required}
+
+Transforming a source question directly into a variant via raw text prompting leaves the language model without explicit
+boundaries on what must stay fixed versus what may change. This typically leads either to superficial rewording of the
+same numbers or to arbitrary parameter changes that break domain conditions (for example, making a leading coefficient
+zero or collapsing distinct roots). Following the principle of abstraction~\cite{wing2006ct} and separating fixed item
+models from variable parameters~\cite{gierl2012role,kim2025cbit}, the project introduces a two-step transformation:
+\[
+  \text{Source Question} \longrightarrow \text{Computational Blueprint} \longrightarrow \text{Isomorphic Variant}.
+\]
+Unlike CBIT~\cite{kim2025cbit}, where the Blueprint is an executable program, \ProductName\ represents the Blueprint as
+structured data extracted once per confirmed source question. Here, the conceptual five-component model is kept distinct
+from its implementation-specific JSON Schema detailed in \cref{ch:impl} and the appendices.
+
+\subsection{Five conceptual components of the Computational Blueprint}
+
+\begin{enumerate}
+  \item \textbf{Invariant components.} Elements that must hold across every variant: target learning objective, core
+        mathematical relation, reasoning structure, and expected workload. Response-format invariants (such as four
+        distinct options for single-choice items, or four statements for true/false items) depend on the question type.
+  \item \textbf{Variable components.} Dimensions permitted to vary under control, chiefly numerical parameters, symbol
+        names, and surface wording or context in the implemented AI generator. Not all dimensions vary simultaneously;
+        every change is bounded by transformation constraints.
+  \item \textbf{Parameters and semantic quantities.} Explicit separation of given quantities, derived intermediate
+        quantities, and the target unknown, together with valid domains (such as integer or non-zero constraints).
+  \item \textbf{Transformation constraints.} Inter-parameter rules that prevent structural degeneration (for example,
+        non-zero leading coefficients, positive discriminants to preserve extremum count, and distinctness of the
+        correct answer and distractors).
+  \item \textbf{Validation requirements.} Checkable structural, logical, and mathematical conditions, paired with the
+        safety rule that an inconclusive automated check never counts as a pass.
+\end{enumerate}
+
+\Cref{tab:ct-blueprint} summarises the separation between invariant and variable dimensions in the Blueprint model. A
+second abstraction separates question lifecycle states: a raw \emph{candidate} produced by the model, a
+\emph{technically validated variant} (\texttt{VerifiedVariant} or \texttt{CandidatePendingHumanReview}), and a
+\emph{teacher-approved question} inside the locked \texttt{Approved Snapshot}.
 
 \begin{table}[H]
 \centering
-\caption{Blueprint of the running example (shortened and translated from Vietnamese)}
+\caption{Conceptual separation of invariant and variable dimensions in the Computational Blueprint}
 \label{tab:ct-blueprint}
 \small
-\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}p{3.0cm} Y}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.2cm} Y Y}
 \toprule
-\textbf{Part} & \textbf{Field} & \textbf{Content for this question} \\
+\textbf{Dimension} & \textbf{Invariant (preserved)} & \textbf{Variable (controlled)} \\
 \midrule
-Describes & Knowledge & Area between two graphs: $S=\int_a^b |f(x)-g(x)|\,dx$ \\
- & Given and unknown & Given: $y_1=x^2$, $y_2=x$. Derived: $a=0$, $b=1$. Unknown: $S$ \\
- & Solving steps & (1) Solve $f(x)=g(x)$ to find the bounds. (2) Set up the integral. (3) Calculate and round \\
-\midrule
-Must stay & Knowledge & Uses a definite integral to find an area \\
- & Reasoning & Goes through the intersection points, then the integral \\
- & Answer form & Short answer, rounded to two decimal places \\
-\midrule
-May change & Wording & The phrasing and the names of the functions \\
- & Data & The two functions, if the degree and the amount of calculation stay similar \\
-\midrule
-Limits & Workload & Exactly three main steps \\
- & Not allowed & Changing the rounding rule, or turning the question into multiple choice \\
+Pedagogical goal & Target concept, theorem, and cognitive level & Surface context and phrasing \\
+Mathematical structure & Function/equation family and non-degeneracy conditions & Numerical coefficients and symbol names \\
+Reasoning process & Dependency structure of solution steps & Intermediate values and final numeric result \\
+Answer format & Question type, rounding rule, and distractor error roles & Concrete option texts (and values of distractors) \\
 \bottomrule
 \end{tabularx}
 \end{table}
-
-The Blueprint leaves out everything that does not decide whether two questions are equivalent, such as the page layout, the question number and the exam code.
-The same structure therefore describes an asymptote, an inequality and an integral, and one generation procedure serves all three question types.
-
-A second abstraction is the \emph{status} of a question. A \emph{candidate} is only text written by the model. A \emph{validated variant} has passed
-the automatic checks. An \emph{approved question} has been accepted by a teacher. Only the last one can be printed, because
-passing the checks does not prove that two questions are equally difficult.
 
 % ---------------------------------------------------------------------
 \section{Algorithmic thinking}
 \label{sec:ct-algorithms}
 
-Three algorithms connect the steps. They are written here without the details of storage and network errors, which \cref{ch:impl} covers.
+Three conceptual algorithms govern variant synthesis, exam assembly, and human-in-the-loop (HITL) regeneration.
+Transport retries, API rate limits, and storage transactions are abstracted away here and covered in
+\cref{ch:design,ch:impl}.
 
-\textbf{Generating a variant.} \Cref{alg:ct-generate} repeats ``write, check, explain the mistake''. It always stops, because the number of attempts is
-fixed, and it returns either a checked variant or an error, never an unchecked one.
+\subsection{Controlled variant generation and multi-tier validation}
+
+For each \texttt{(version, question)} slot, \cref{alg:ct-generate} distinguishes \texttt{shuffle\_only} mode (which
+returns \texttt{ClonedSource} immediately) from \texttt{generate\_variant} mode. In generation mode, checks are ordered
+from cheapest to most expensive: structural validity and cross-version duplicate detection filter invalid outputs before
+symbolic verification runs. Four validation tiers---(1)~syntax, (2)~option/key logic, (3)~symbolic computer algebra
+(SymPy) for supported forms, and (4)~deterministic Blueprint and mathematical rule checks (parameter bounds, domain
+invariants, and distractor sanity)---produce one of three outcomes: \texttt{verified}, \texttt{failed}, or
+\texttt{inconclusive}. Tier~4 always enforces Blueprint and domain rules alongside Tier~3, and doubles as the
+rule-based fallback mechanism when Tier~3 cannot decide (unsupported domain, unrecognised form, or timeout, rather than
+a decisive mathematical failure): if Tiers~1, 2, and~4 pass while Tier~3 remains inconclusive, the slot is returned as
+\texttt{CandidatePendingHumanReview} with a warning rather than being treated as \texttt{VerifiedVariant}. If only the
+worked solution fails formatting or arithmetic consistency on a single-choice
+candidate, at most one solution-only repair pass is scheduled as the next attempt within the same shared budget
+$M_{\max}$ (capped at four total calls in \cref{ch:impl}): repair updates only the worked solution while keeping the
+stem, options, and top-level answer key unchanged, and the resulting candidate must still pass structural, identity,
+and solution-consistency validation. If \textsc{RepairSolutionOnly} fails to return a usable structured solution or
+its output fails validation, that pass still consumes one attempt from $M_{\max}$, no second repair is allowed, and
+any remaining budget falls back to full candidate generation with the latest failure feedback. If attempts are
+exhausted and the confirmed source satisfies structural completeness, the slot returns \texttt{Fallback} (retaining the
+source for teacher review); otherwise it returns \texttt{Error} (where all five return labels represent conceptual
+outcomes mapped to persisted slot state in \cref{ch:impl}).
 
 \begin{algorithm}[H]
-\caption{Generate and check one variant}
+\caption{Conceptual generation and validation for one slot (\texttt{GenerateAndValidateSlot})}
 \label{alg:ct-generate}
 \begin{algorithmic}[1]
-\Require Blueprint $B$, set $U$ of questions already used (the source and the other variants)
-\Ensure a validated variant, or an error
-\State $\mathit{feedback} \gets \emptyset$
-\For{$\mathit{attempt} \gets 1$ \textbf{to} $4$}
-  \State $v \gets$ variant written by the model from $B$ and $\mathit{feedback}$
-  \If{$v$ does not have the required structure}
-    \State $\mathit{feedback} \gets$ the structure error; \textbf{continue}
+\Require confirmed source $q$, Blueprint $B$, peer identities $U$, mode $m$, budget $M_{\max}$, initial feedback $f_0$ (default $\emptyset$)
+\Ensure \texttt{VerifiedVariant}, \texttt{CandidatePendingHumanReview}, \texttt{ClonedSource}, \texttt{Fallback}, or \texttt{Error}
+\If{$m = \texttt{shuffle\_only}$}
+  \State \Return $\texttt{ClonedSource}(q)$
+\EndIf
+\State $\mathit{feedback} \gets f_0$; \quad $\mathit{repaired} \gets \textbf{false}$; \quad $\mathit{repair\_target} \gets \textbf{nil}$
+\For{$t \gets 1$ \textbf{to} $M_{\max}$} \Comment{repair consumes an attempt from $M_{\max}$}
+  \If{$\mathit{repair\_target} \neq \textbf{nil}$}
+    \State $c \gets \textsc{RepairSolutionOnly}(\mathit{repair\_target}, \mathit{feedback})$ \Comment{replaces $c.\text{solution}$ only}
+    \State $\mathit{repair\_target} \gets \textbf{nil}$
+  \Else
+    \State $c \gets \textsc{GenerateCandidate}(B, \mathit{feedback})$
   \EndIf
-  \State $E \gets$ errors found in the key, options, solution and Blueprint rules of $v$
-  \If{$v \in U$}
-    \State add ``repeated question'' to $E$
+  \If{$c = \textbf{nil}$}
+    \State $\mathit{feedback} \gets \text{``return valid JSON matching the required schema''}$; \quad \textbf{continue} \Comment{consumes attempt $t$}
   \EndIf
-  \If{$E = \emptyset$}
-    \State mark $v$ with a warning if some check could not decide
-    \State \Return $v$
+  \If{$\textsc{InvalidStructure}(c)$}
+    \State $\mathit{feedback} \gets \textsc{FormatStructureError}(c)$; \quad \textbf{continue} \Comment{consumes attempt $t$}
   \EndIf
-  \State $\mathit{feedback} \gets E$ \Comment{the next attempt is told what was wrong}
+  \If{$\textsc{CanonicalIdentity}(c) \in U$}
+    \State $\mathit{feedback} \gets \text{``duplicate content across exam codes''}$; \quad \textbf{continue}
+  \EndIf
+  \State $r \gets \textsc{RunMultiTierValidation}(c, B)$
+  \If{$r.\text{status} = \texttt{verified}$}
+    \State \Return $\texttt{VerifiedVariant}(c, r)$
+  \ElsIf{$r.\text{status} = \texttt{inconclusive\_rules\_passed}$}
+    \State \Return $\texttt{CandidatePendingHumanReview}(c, r)$
+  \EndIf
+  \State $\mathit{feedback} \gets \textsc{SummarizeFailures}(r)$ \Comment{derived from latest validation $r$}
+  \If{$\textsc{OnlySolutionFailed}(r)
+      \land c.\text{type} = \texttt{single\_choice}
+      \land \neg \mathit{repaired}$}
+    \State $\mathit{repaired} \gets \textbf{true}$;
+    \quad $\mathit{repair\_target} \gets c$
+  \EndIf
 \EndFor
-\State \Return error \Comment{the source question is offered instead, with a warning}
+\If{$\textsc{ConfirmedSourceComplete}(q)$}
+  \State \Return $\texttt{Fallback}(q)$
+\EndIf
+\State \Return $\texttt{Error}$
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Shuffling an exam.} \Cref{alg:ct-shuffle} changes the order of the questions inside each part. The key is written in the same
-loop as the question number, so the two stay in step. The random numbers come from the exam and its code, so the same code always gives the same paper.
+\subsection{Deterministic shuffling and answer-key synchronisation}
+
+\Cref{alg:ct-shuffle} reads the teacher-approved canonical questions without mutating them and builds the presentation
+paper and answer key for each exam code. A SHA-256 hash of the session identifier and version code seeds a
+pseudo-random generator so that, for unchanged approved questions and shuffle settings, the same exam code within the
+same session reproduces the same paper. When question shuffling is enabled, questions are permuted via Fisher--Yates
+only within their exam parts, while true/false statements and answer options retain their canonical order in the
+delivered workflow (read-only compatibility for legacy option-shuffled sessions is covered in
+\cref{ch:design,ch:impl}).
 
 \begin{algorithm}[H]
-\caption{Shuffle one exam code and build its key}
+\caption{Deterministic exam assembly and key synchronisation (\texttt{DeterministicShuffleAndSync})}
 \label{alg:ct-shuffle}
 \begin{algorithmic}[1]
-\Require exam identifier $s$, exam code $c$, approved questions $Q$
-\Ensure ordered paper $P$ and answer key $K$
-\State start a random generator with a seed computed from $\mathrm{SHA256}(s, c)$
-\State $P \gets$ empty list
-\For{\textbf{each} part $p$ \textbf{in} (multiple choice, true/false, short answer)}
-  \State $G \gets$ questions of $Q$ that belong to $p$
-  \For{$i \gets |G|$ \textbf{down to} $2$} \Comment{Fisher--Yates shuffle}
-    \State $j \gets$ random integer from $1$ to $i$
-    \State swap $G[i]$ and $G[j]$
-  \EndFor
-  \State append $G$ to $P$
+\Require approved canonical questions $Q$, session ID $s$, version code $c$, flag $\mathit{shuffle\_questions}$
+\Ensure ordered presentation list $P$, display answer key $K$, permutation map $\Pi$
+\State $\mathit{seed} \gets \textsc{DeriveDeterministicSeed}(s, c)$; \quad $\mathit{rng} \gets \textsc{InitPRNG}(\mathit{seed})$
+\State $P \gets []$; \quad $K \gets \{\}$; \quad $\Pi \gets \{\}$
+\For{\textbf{each} part $p \in (\text{Part~I}, \text{Part~II}, \text{Part~III})$}
+  \State $G \gets$ questions in $Q$ belonging to $p$, ordered by canonical number
+  \If{$\mathit{shuffle\_questions}$}
+    \State $G \gets \textsc{FisherYatesPermute}(G, \mathit{rng})$
+  \EndIf
+  \State append copies of $G$ to $P$
 \EndFor
 \For{$n \gets 1$ \textbf{to} $|P|$}
-  \State give number $n$ to question $P[n]$
-  \State $K[n] \gets$ key of $P[n]$
+  \State $P[n].\text{display\_no} \gets n$
+  \State $K[n] \gets P[n].\text{canonical\_key}$; \quad $\Pi[n] \gets P[n].\text{canonical\_no}$
 \EndFor
-\State \Return $P, K$
+\State \Return $(P, K, \Pi)$
 \end{algorithmic}
 \end{algorithm}
 
-\textbf{Replacing one question.} When the teacher rejects a question, only that question is generated again. \Cref{alg:ct-regenerate} reuses
-\cref{alg:ct-generate} and adds the teacher's reason.
+\subsection{Human-in-the-loop review and targeted regeneration}
+
+Because automated validation cannot judge pedagogical naturalness
+or resolve checks outside symbolic support, every reviewable slot
+outcome---\texttt{VerifiedVariant},
+\texttt{CandidatePendingHumanReview}, \texttt{Fallback}, and
+\texttt{ClonedSource}---requires explicit teacher confirmation
+before \cref{alg:ct-shuffle} locks the \texttt{Approved Snapshot}.
+Slots in the \texttt{Error} state carry no reviewable candidate and block shuffling and snapshot finalisation until
+resolved (for example, via explicit job retry in \cref{ch:design}) and subsequently approved. When a teacher rejects an
+AI-generated or \texttt{Fallback} slot with a reason,
+\cref{alg:ct-regenerate} isolates that single \texttt{(version, question)} slot, excludes the rejected variant and
+existing peer variants, and invokes \cref{alg:ct-generate} with the teacher's feedback without altering any
+already-approved slots. If regeneration fails, the slot reverts to its prior pending state rather than discarding the
+session. By contrast, \texttt{ClonedSource} slots do not invoke AI regeneration; if unaccepted, the slot remains pending
+and blocks snapshot finalisation until confirmed.
 
 \begin{algorithm}[H]
-\caption{Replace one question after teacher feedback}
+\caption{Targeted regeneration after teacher rejection (\texttt{TargetedRegenerateSlot})}
 \label{alg:ct-regenerate}
 \begin{algorithmic}[1]
-\Require rejected question $q$, Blueprint $B$, reason $r$ given by the teacher
-\Ensure a new question waiting for review, or $q$ unchanged
-\State $U \gets$ the source question, $q$ and the variants of the same source in the other exam codes
-\State $v \gets$ result of \cref{alg:ct-generate} with $B$ and $U$, where every request also contains $r$
-\If{$v$ is an error}
-  \State keep $q$ and tell the teacher
+\Require slot $(k, q)$ (exam version $k$, confirmed source $q$), rejected variant $c_{\text{rej}}$, Blueprint $B$, teacher reason $r$, peer identities $U$, budget $M_{\max}$
+\Ensure updated pending slot outcome
+\State $U' \gets U \cup \{\textsc{CanonicalIdentity}(c_{\text{rej}})\}$ \Comment{exclude the rejected variant}
+\State $\mathit{res} \gets \textsc{GenerateAndValidateSlot}(q, B, U', \texttt{generate\_variant}, M_{\max}, r)$
+\If{$\mathit{res}$ is \texttt{Error}}
+  \State retain prior pending state for slot $(k, q)$ and notify teacher
 \Else
-  \State put $v$ in the place of $q$ and ask the teacher to review it
+  \State store $\mathit{res}$ for slot $(k, q)$ as pending teacher review
 \EndIf
 \end{algorithmic}
 \end{algorithm}
 
 % ---------------------------------------------------------------------
-\section{A worked example}
+\section{Worked conceptual example}
 \label{sec:ct-example}
 
-\Cref{tab:ct-example} follows the running example in the exam that two people solved by hand (\cref{sec:eval-ai}).
+To illustrate how all four Computational Thinking techniques operate together from end to end, consider the following
+\emph{conceptual illustration} on a single-choice cubic-function extremum question for one exam code (Code~\texttt{101}).
+All calculations below are verified analytically; intermediate retry and review events are illustrative rather than
+logs from an experimental run.
 
-\begin{table}[H]
-\centering
-\caption{From source question to checked variant}
-\label{tab:ct-example}
-\small
-\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.6cm} Y >{\raggedright\arraybackslash}p{3.1cm}}
-\toprule
-\textbf{Stage} & \textbf{What happens} & \textbf{Thinking step} \\
-\midrule
-Source & ``Calculate the area of the region bounded by $y=x^2$ and $y=x$'', key 0.17. It becomes one question of Part III & Decomposition \\
-Family & Area between two curves, found with a definite integral & Pattern recognition \\
-Blueprint & Keep: bounds from the intersection, then the integral, then rounding. Change: the two functions & Abstraction \\
-Variant & ``Calculate the area of the region bounded by $y=x^2$ and $y=2x-x^2$''. The bounds are 0 and 1, and
-$S=\int_0^1 (2x-2x^2)\,dx=\frac{1}{3}\approx 0.33$ & Algorithm (generate) \\
-Automatic check & The structure, the rounding and the steps of the solution pass. This family is not among those that code can solve again, so the variant gets a warning & Algorithm (check) \\
-Check by people & Both people found 0.33 and gave ``pass'' for learning goal, solving method and workload & Human decision \\
-\bottomrule
-\end{tabularx}
-\end{table}
+\begin{tcolorbox}[colback=white, colframe=fitblue, boxrule=0.6pt, arc=2pt]
+\textbf{Source question $q_1$.} Given $y = x^3 - 3x + 2$, find the local minimum value of the function. \hfill
+\textbf{Options:} \texttt{A.} $0$ \quad \texttt{B.} $4$ \quad \texttt{C.} $1$ \quad \texttt{D.} $-1$ \hfill
+\textbf{Key:} \texttt{A}
+\end{tcolorbox}
 
-The example shows how the work is shared. The Blueprint keeps the method, code confirms what it can calculate, and a person settles what code leaves
-open. In normal use, that person is the teacher.
+\textbf{Step 1 --- Decomposition.} Structurally, $q_1$ belongs to Part~I (single-choice) and separates into stem
+($f_0(x) = x^3 - 3x + 2$, target $y_{\min}$), canonical options $[0, 4, 1, -1]$, canonical key \texttt{A}, and a
+four-step worked solution ($y' = 3x^2 - 3 = 0 \Leftrightarrow x = \pm 1$; $y''(1) = 6 > 0 \implies y_{\min} = 0$). Across
+the lifecycle for $N = 1$ code, Stage~1 validates and freezes $q_1$, Stage~2 extracts Blueprint $B_1$ and generates
+validated variant $v_{1,1}$, and Stage~3 obtains teacher approval before assembly and snapshot locking.
+
+\textbf{Step 2 --- Pattern recognition.} The problem belongs to the cubic polynomial extremum family
+$f(x) = ax^3 + bx^2 + cx + d$ ($a \neq 0$). Its invariant Reasoning DAG comprises: (1)~differentiating
+$f'(x) = 3ax^2 + 2bx + c$, (2)~solving $f'(x) = 0$ under $\Delta' = b^2 - 3ac > 0$ for two distinct critical points
+$x_1 < x_2$, (3)~classifying extrema (for $a > 0$, $x_{\max} = x_1$ and $x_{\min} = x_2$, verified by
+$f''(x_{\min}) > 0$), and (4)~evaluating $y_{\min} = f(x_{\min})$. Comparing the source options $[0, 4, 1, -1]$ reveals
+three pedagogical distractor patterns: $D_1 = y_{\max} = 4$ (confusing maximum and minimum values), $D_2 = x_{\min} = 1$
+(confusing abscissa with ordinate), and $D_3 = x_{\max} = -1$.
+
+\textbf{Step 3 --- Abstraction (Computational Blueprint $B_1$).} Blueprint $B_1$ locks the cubic extremum objective,
+$a > 0$, $\Delta' > 0$, the four-step DAG, and the four-option format. It parameterises $(a, b, c, d)$ so that
+$f'(x) = 3a(x - x_1)(x - x_2)$ has distinct integer roots $x_1 < x_2 \in \mathbb{Z}$ (preserving mental-arithmetic
+workload), requiring $b = -\frac{3a(x_1 + x_2)}{2}$ and $c = 3ax_1 x_2$, together with pairwise distinctness of
+$\{y_{\min}, y_{\max}, x_{\min}, x_{\max}\}$. Choosing $a = 1$, $x_1 = -1$, $x_2 = 3$ (even sum $x_1 + x_2 = 2$), and
+$d = 5$ yields $b = -3$, $c = -9$, and the valid variant:
+\[
+  f(x) = x^3 - 3x^2 - 9x + 5 \qquad (a = 1 > 0,\ \Delta' = (-3)^2 - 3(1)(-9) = 36 > 0).
+\]
+Here $f'(x) = 3x^2 - 6x - 9 = 0 \Leftrightarrow x \in \{-1, 3\}$ and $f''(x) = 6x - 6$. At $x_{\min} = 3$,
+$f''(3) = 12 > 0$ gives $y_{\min} = 3^3 - 3(3^2) - 9(3) + 5 = -22$; at $x_{\max} = -1$, $f''(-1) = -12 < 0$ gives
+$y_{\max} = (-1)^3 - 3(-1)^2 - 9(-1) + 5 = 10$. The canonical options $[-22, 10, 3, -1]$ are pairwise distinct, with
+canonical key \texttt{A}.
+
+\textbf{Step 4 --- Algorithmic thinking.} Suppose attempt~1 in \cref{alg:ct-generate} proposes
+$g(x) = x^3 - 3x + 3$: its roots are $x = \pm 1$, giving $x_{\min} = 1$ and $y_{\min} = 1 - 3 + 3 = 1$. Distractor
+$D_2 = x_{\min} = 1$ then collides with the correct answer $y_{\min} = 1$, yielding $\{1, 5, 1, -1\}$. The option-logic
+tier rejects this duplicate set and feeds the failure back to attempt~2, which produces $f(x) = x^3 - 3x^2 - 9x + 5$.
+On this second candidate, syntax (4 options, balanced \LaTeX), option logic (distinct values, valid key \texttt{A}),
+symbolic CAS verification ($f'(3)=0$, $f''(3)=12>0$, $f(3)=-22$), and Blueprint constraints ($a>0$, $\Delta'>0$,
+distinct from $q_1$) all pass, returning \texttt{VerifiedVariant}. After the teacher confirms pedagogical clarity and
+workload in Stage~3, \cref{alg:ct-shuffle} deterministically places the question at its display index in Part~I of
+Code~\texttt{101} and records key \texttt{A} in the locked \texttt{Approved Snapshot}.
