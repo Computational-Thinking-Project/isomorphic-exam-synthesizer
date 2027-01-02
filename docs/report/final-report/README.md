@@ -7,7 +7,7 @@
 
 ## Fill in, in this order
 1. `info.tex` – product name, tagline, team, class, members table, lecturers, links.
-2. `chapters/01_…` to `chapters/10_…` – replace every red [placeholder]; follow the blue guidance boxes.
+2. `chapters/01_…` to `chapters/12_…` – replace every red [placeholder]; follow the blue guidance boxes.
 3. `figures/` – add your diagrams and screenshots; replace each `\figbox{…}` with `\includegraphics`.
 4. `references.bib` – add your sources; cite with `\cite{key}`.
 5. Write the abstract (`chapters/00_abstract.tex`) last.
@@ -23,13 +23,15 @@
 |---|------|---------|
 | – | 00_cover, 00_abstract | cover page (from info.tex), abstract, acknowledgements |
 | 1 | 01_introduction | background, target users, pain points, problem statement, goals, scope |
-| 2 | 02_requirements | personas, journey, actors, use-case diagram & specs, FR/NFR, acceptance criteria |
-| 3 | 03_design | architecture, pipeline, class diagram, sequence diagram, AI component, stack |
-| 4 | 04_data | data inventory, data model, storage choices, lifecycle |
-| 5 | 05_security | threats, security level & evidence, auth, OWASP LLM risks, privacy |
-| 6 | 06_uiux | principles, user flow, sketch vs final, final screens, iterations |
-| 7 | 07_implementation | features, sprints, how to run, limitations, contributions |
-| 8 | in main.tex | strategy, scenarios, test cases, automation & CI, defects |
-| 9 | in main.tex | pilot setup, task success, SUS, latency, red team, AI quality, results vs targets |
-| 10 | 10_conclusion | summary, goals achieved, lessons, limitations, future work |
-| A–E | 11_appendices | survey, test sheet, prompts, AI-use declaration, submission checklist |
+| 2 | 02_theory | theoretical background and related work |
+| 3 | 03_computational_thinking | decomposition, pattern recognition, abstraction and the Blueprint, algorithms, worked example |
+| 4 | 04_requirements | personas, journey, actors, use-case diagram & specs, FR/NFR, acceptance criteria |
+| 5 | 05_design | architecture, pipeline, class diagram, sequence diagram, AI component, stack |
+| 6 | 06_data | data inventory, data model, storage choices, lifecycle |
+| 7 | 07_security | threats, security level & evidence, auth, OWASP LLM risks, privacy |
+| 8 | 08_uiux | principles, user flow, sketch vs final, final screens, iterations |
+| 9 | 09_implementation | features, sprints, how to run, limitations, contributions |
+| 10 | in main.tex | testing: strategy, scenarios, test cases, automation & CI, defects |
+| 11 | in main.tex | evaluation: survey, latency, security, AI quality, summary of results |
+| 12 | 12_conclusion | summary, goals achieved, lessons, limitations, future work |
+| A–E | 13_appendices | survey, test sheet, prompts, AI-use declaration, submission checklist |

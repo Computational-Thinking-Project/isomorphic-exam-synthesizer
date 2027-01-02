@@ -1,0 +1,274 @@
+% =====================================================================
+%  Chapter 5 -- System Design                                Owner: Nhật Quỳnh
+%  Reuse: user pipelines, component cards (Week 03), blueprint (Week 04).
+% =====================================================================
+\chapter{System Design}
+\label{ch:design}
+
+\ProductName\ separates exam authoring, AI generation, validation and approval to support teachers preparing
+high-school algebra and calculus exams with text and formulas. The design described here follows \texttt{dev} at commit
+\href{\RepoURL/commit/8932f3e0}{\texttt{8932f3e0}} (extending the earlier \texttt{037231f0} implementation snapshot in
+\cref{ch:impl} with a minor exporter fix and report updates). The user interface is detailed in \cref{ch:uiux}, and
+measured results are reported in \cref{ch:eval}.
+
+% ---------------------------------------------------------------------
+\section{Architecture overview}
+\label{sec:architecture}
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/src/ch3_architecture}}
+\caption{Logical architecture of \ProductName. External services are shown in teal.}
+\label{fig:architecture}
+\end{figure}
+
+The logical architecture in \cref{fig:architecture} separates user-facing presentation from access control,
+asynchronous computation and durable persistence. The frontend web client manages teacher interaction, renders
+mathematical formulas and hosts a pilot client-side OMR image-processing worker (rendering scanned PDF pages and
+delegating mark recognition to a Web Worker) so raw scanned answer-sheet pages remain in the browser while only
+recognised marks and student identifiers are sent to the backend for scoring. Behind it, the FastAPI backend enforces authentication and ownership checks, orchestrates business logic and isolates provider
+credentials. A background runner decouples long-running LLM requests and bounded symbolic-algebra checks from
+interactive HTTP handlers, streaming progress over Server-Sent Events (SSE) only after results are persisted. An
+abstract AI gateway decouples application logic from specific LLM providers, while Supabase provides durable relational
+storage, row-level access control and private file storage. \Cref{tab:components} summarises these logical component
+groups; data ownership and security controls are covered in \cref{ch:data,ch:sec}.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Components and their responsibilities}
+\label{tab:components}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.9cm} Y Y >{\raggedright\arraybackslash}p{2.35cm}}
+\toprule
+\textbf{Component} & \textbf{Responsibility} & \textbf{Interface} & \textbf{Technology} \\
+\midrule
+Web client & Interactive authoring, formula rendering, PDF page rendering and Web Worker OMR recognition & REST requests, SSE and recognised marks & React, KaTeX, PDF.js, OpenCV.js \\
+API server & Authenticate requests, verify ownership and coordinate services & HTTP/JSON, database queries and RPCs & FastAPI, Pydantic \\
+Source preparation & Parse and confirm sources; prepare Computational Blueprints & Source input $\rightarrow$ canonical source and Blueprint & Python, AI gateway \\
+Candidate processing & Generate, validate and manage review of variants & Frozen plan $\rightarrow$ candidates and validation evidence & Python, SymPy \\
+Approved exam services & Shuffle, lock snapshots, package exports and grade OMR marks & Snapshot $\rightarrow$ export files and scores & SQL, Typst \\
+Supabase & Identity, durable relational state and private export files & OAuth/JWT, SQL/RPC, object storage & Auth, PostgreSQL, Storage \\
+LLM providers & Transcribe PDFs and generate structured JSON outputs & Document or prompt $\rightarrow$ JSON & Gemini, optional OpenAI \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{User workflow pipeline}
+\label{sec:pipeline}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.90\linewidth}{!}{\input{figures/src/ch3_workflow}}
+\caption{Exam creation, approval and downstream processing across the teacher, application and external services.}
+\label{fig:pipeline}
+\end{figure}
+
+\Cref{fig:pipeline} traces the main exam-creation use case (\cref{sec:uc-catalogue}) across three core workflow stages
+and subsequent downstream processing: source preparation, exam generation, review and approval, followed by export,
+grading and Exam Bank reuse.
+
+In \textbf{Stage~1 (Source preparation)}, teachers upload DOCX, \LaTeX, Markdown or PDF files and can edit parsed
+questions before confirming them. Invalid source content is rejected before overwriting saved items, and uncertain
+PDF transcriptions are reconciled through an \emph{ingestion receipt} (a durable record tracking extraction outcome).
+Confirming the source freezes its revision so \texttt{Computational Blueprint} extraction operates on a stable input.
+
+In \textbf{Stage~2 (Exam generation)}, configuration checks Blueprint readiness and sets one to four exam versions.
+In AI mode, the background runner generates variants within the active \emph{review window} using \emph{focus-based lookahead} (prioritising the source question currently under review); in shuffle-only mode, the system clones the
+confirmed source and confirms eligible clones without calling AI for variants.
+
+In \textbf{Stage~3 (Review and approval)}, teachers inspect each slot and may approve, trigger targeted regeneration or
+revert to a prior candidate. Once all questions are ready, Preview enforces readiness checks and applies deterministic
+shuffling: a SHA-256 hash of the session and version code derives a 64-bit seed, and a Fisher--Yates permutation
+reorders questions within their exam parts while preserving true/false statement order. In the final user-facing
+workflow, answer options are not shuffled (exam codes differ by generated content and question order only); backend
+key and solution remapping is retained solely for read-only compatibility with legacy sessions. Approving the preview
+atomically saves the frozen \texttt{Approved Snapshot}, a \emph{Bank round} (the immutable Exam Bank record linked to
+the session) and the \emph{public codes} (the 3-digit version codes printed on papers and OMR sheets)
+(\href{\RepoURL/pull/114}{PR 114}).
+
+In \textbf{downstream processing (Export, grading and reuse)}, Export packages printable exam PDFs, \LaTeX/Markdown
+sources and optional A4 OMR sheets into a private ZIP archive. For grading (a pilot capability not yet validated on
+real paper scans), the browser renders answer-sheet PDFs, recognises marks locally via OpenCV.js in a Web Worker,
+submits the marks to the backend for scoring against the approved snapshot and builds the CSV locally. Separately, Exam
+Bank reuse creates a new session from an approved source or version, routing unprepared sources back through Stage~1
+for confirmation or Blueprint extraction and sending ready sources directly to Stage~2 configuration.
+
+% ---------------------------------------------------------------------
+\section{Class diagram}
+\label{sec:class}
+
+\begin{figure}[H]
+\centering
+\resizebox{\linewidth}{!}{\input{figures/src/ch3_classes}}
+\caption{Selected generation-domain models, services and provider interface.}
+\label{fig:class}
+\end{figure}
+
+\Cref{fig:class} connects the confirmed \href{\RepoURL/blob/8932f3e0/backend/app/models/schemas.py}{source model}
+to the \href{\RepoURL/blob/8932f3e0/backend/app/services/generation/service.py}{generation service},
+\href{\RepoURL/blob/8932f3e0/backend/app/services/ai/gateway.py}{gateway} and validator. Rather than encapsulating
+business logic inside active-record ORM entities, the backend separates typed Pydantic data contracts
+(\texttt{SourceQuestion}, \texttt{Candidate}, \texttt{GeneratedQuestion}, \texttt{Solution}, \texttt{QuestionResult})
+from service-layer orchestrators (\texttt{GenerationService}, \texttt{CandidateValidator}) that retain gateway,
+schema and contract dependencies, and abstracts LLM transport behind the \texttt{JsonGateway} protocol (implemented
+by \texttt{GeminiGateway} and optional \texttt{OpenAIGateway}). The
+\href{\RepoURL/blob/8932f3e0/backend/app/models/generation.py}{\texttt{QuestionResult}} records a candidate or error,
+and \cref{sec:data-model} describes persistent database relationships.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Main generation models, services and provider interface}
+\label{tab:classes}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.15cm} >{\raggedright\arraybackslash}p{2.3cm} Y >{\raggedright\arraybackslash}p{3.2cm}}
+\toprule
+\textbf{Class / Protocol} & \textbf{Category} & \textbf{Responsibility} & \textbf{Key interface} \\
+\midrule
+\texttt{SourceQuestion} & Domain model & Carry normalised source text, options, key and solution & Pydantic input model \\
+\texttt{Candidate} & Domain model & Represent a question of any supported type with options, solution and key & \texttt{question\_text}, \texttt{options}, \texttt{kind} \\
+\texttt{GeneratedQuestion} & Domain model & Extend \texttt{Candidate} with variant identity, Blueprint linkage and review flags & \texttt{variant\_id}, \texttt{source\_question\_id}, \texttt{has\_warning} \\
+\texttt{Solution}, \texttt{SolutionStep} & Domain model & Represent ordered worked steps, final value and answer key & Structured Pydantic models \\
+\texttt{QuestionResult} & Domain model & Identify a version slot and its generation outcome & \texttt{candidate}, \texttt{validation}, \texttt{error\_code} \\
+\texttt{GenerationService} & Service & Apply Blueprint policy, coordinate retries and assemble draft batches & \texttt{generate\_question()}, \texttt{generate\_exam\_drafts()} \\
+\texttt{CandidateValidator} & Service & Run multi-tier syntax, logic, CAS and rule checks & \texttt{validate()} \\
+\texttt{JsonGateway} & Provider interface & Abstract schema-constrained LLM provider calls & \texttt{generate\_content()} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ---------------------------------------------------------------------
+\section{Sequence diagram of the main use case}
+\label{sec:sequence}
+
+\begin{figure}[H]
+\centering
+\resizebox{0.96\linewidth}{!}{\input{figures/src/ch3_sequence}}
+\caption{AI generation of a question slot, with durable writes before notification.}
+\label{fig:sequence}
+\end{figure}
+
+The sequence in \cref{fig:sequence} details the asynchronous generation phase of the main use case. Submitting a
+generation request claims a job and returns HTTP~202 immediately. The lazy runner applies \emph{focus-based lookahead}:
+it prioritises the source question currently viewed by the teacher and prefetches up to three following \emph{source
+questions} (distinct from generating multiple candidate variants across exam codes), allowing Review to begin before
+the full exam finishes (\href{\RepoURL/pull/127}{PR 127}). For every slot, the runner commits the outcome to
+PostgreSQL before emitting an SSE progress event.
+
+When a candidate fails validation or is rejected, the service retries within bounded attempt and time limits or applies
+a confirmed-source fallback when the frozen source satisfies completeness requirements. Provider outages, timeouts,
+exhausted quotas and storage errors follow dedicated failure paths. Because slot outcomes are stored as \emph{durable
+slot state}, reconnecting to the page restores committed progress, and an \emph{explicit retry} re-enables only eligible
+failed or uncertain slots without overwriting completed work. The teacher reviews all AI drafts---including warned
+candidates and fallback copies---before approval.
+
+% ---------------------------------------------------------------------
+\section{AI component design}
+\label{sec:ai-design}
+
+The LLM is used to analyse the mathematical structure of a source question and propose controlled variations in
+parameters or equivalent representations. The resulting candidates are constrained by a canonical \texttt{Computational
+Blueprint}---which records the intended learning objective, solving method, invariants and allowed transformations---and
+evaluated by the validation pipeline, while deterministic application code handles question/option ordering and exact
+answer-key mapping.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{AI component contract}
+\label{tab:ai-contract}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.05cm} Y}
+\toprule
+\textbf{Aspect} & \textbf{Design} \\
+\midrule
+Task & PDF transcription, canonical Blueprint extraction and isomorphic variant generation. \\
+Model / service & Gemini (code default \texttt{gemini-3.5-flash-lite}) with optional OpenAI text provider (\texttt{OpenAIGateway}). PDF extraction uses Gemini. \\
+Input & PDF bytes for extraction; confirmed question content for Blueprint preparation. Generation uses the Blueprint (including source content), variation modes, seeds and target version indices. \\
+Output & Schema-constrained questions, answer keys and worked solutions; the application attaches identifiers and provenance. \\
+Validation & Structural and logical checks, solution consistency and CAS recomputation for supported mathematical forms; unresolved checks surface a teacher-review warning. \\
+Candidate retry & Up to 4 attempts per slot in \texttt{GenerationService} (initial call plus up to 3 retries, including one solution-only repair pass for single-choice items). \\
+Provider recovery & \texttt{GeminiGateway} rotates keys round-robin and places an individual key into a 5\,s cooldown after two consecutive HTTP~503 responses, retrying within bounded failover rounds (4 rounds standard, 2 for review) without extra caller budget; optional \texttt{ProviderRouter} fails over once on transient errors. \\
+Concurrency \& limits & Gemini concurrency capped at 3 with a 120\,s transport timeout; the in-process rate limiter defaults to 15~RPM and 500~RPD per configured key, whereas Google enforces provider quotas at the Google Cloud project level depending on model and quota tier (the application does not aggregate project-wide usage across shared-project keys). \\
+Fallback & When retries or deadlines prevent a valid variant, \texttt{GenerationService} returns an eligible confirmed-source fallback (surfaced with a warning for teacher review) or an error code. \\
+AI usage / cost & The final generation benchmark counted 63 requests for 22 source questions (\cref{sec:eval-other}). Monetary cost was not measured in that run. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The final generator supports single-choice questions, true/false questions with four statements, and short numeric
+answers (\href{\RepoURL/pull/205}{PR 205}), including the standard 12/4/6 exam form. Single-choice generation returns
+four options and a key from A to D. For true/false questions, the model solves each statement and writes both true and
+false versions, after which application code selects the target truth pattern. Short-answer generation returns an exact
+value alongside an answer fitting the four-cell grid; deriving the question type from stored options and keys preserves
+compatibility with legacy records.
+
+The validator detects inconsistent keys and solutions, malformed formula delimiters and duplicate options, while SymPy
+provides independent symbolic computation for recognised forms. Crucially, the system distinguishes a \emph{generated
+candidate} from a \emph{technically validated variant} and a \emph{teacher-approved variant}: automated validation
+does not guarantee formal mathematical isomorphism or empirical psychometric equivalence, and arguments outside SymPy's
+supported patterns are surfaced with a warning (\texttt{has\_warning}) for teacher review. Likewise, provider-level
+HTTP~503 recovery is bounded: if all keys remain in cooldown or rate-limited past the job deadline, or if failover
+rounds are exhausted, the gateway surfaces \texttt{API\_SERVICE\_UNAVAILABLE} or \texttt{JOB\_DEADLINE} rather than
+masking the outage. Benchmark results, correctness and isomorphism are assessed in \cref{sec:eval-ai}.
+
+% ---------------------------------------------------------------------
+\section{Technology stack}
+\label{sec:stack}
+
+\Cref{tab:stack} summarises the technologies verified in the repository at commit \texttt{8932f3e0}, distinguishing
+containerisation configurations present in the repository from external frontend hosting.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Technology stack and design rationale}
+\label{tab:stack}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{2.4cm} >{\raggedright\arraybackslash}p{4.0cm} Y}
+\toprule
+\textbf{Layer} & \textbf{Choice} & \textbf{Why it fits} \\
+\midrule
+Frontend & React, Vite, KaTeX & Interactive authoring and readable mathematical expressions. \\
+Backend & Python, FastAPI, Pydantic & Async HTTP, typed payloads and access to mathematics libraries. \\
+AI & Gemini, JSON gateway & Structured output, multimodal PDF input and provider abstraction. \\
+Validation & SymPy and Python rules & Independent symbolic/numeric checks for supported forms. \\
+Storage & Supabase PostgreSQL, Auth, Storage & Relational integrity, transactions, owner-scoped access and private files. \\
+Export / OMR & Typst, PDF.js, OpenCV.js & Printable exam documents, browser PDF rendering and Web Worker mark recognition. \\
+Containerisation & Docker, Docker Compose & Repeatable local and CI container builds defined in \texttt{dev}. \\
+Hosting & Azure Static Web Apps (live UI) & External frontend hosting for the live URL on the cover page (deployment scripts sit outside \texttt{dev}). \\
+Testing / CI & pytest, Node tests, Ruff, Mypy, ESLint, GitHub Actions & Automated linting, static type checks and regression suites across API, database and UI. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Dependencies are declared in the
+\href{\RepoURL/blob/8932f3e0/frontend/package.json}{frontend manifest} and
+\href{\RepoURL/blob/8932f3e0/backend/requirements.txt}{backend requirements}. The live web entry point is listed on
+the cover page.
+
+% ---------------------------------------------------------------------
+\section{Design changes since the midterm}
+\label{sec:design-changes}
+
+The midterm proof of concept established the basic source-to-variant authoring flow. As integration and pilot testing
+progressed, the team extended the design to preserve work, improve responsiveness and support a full examination
+format. \Cref{tab:design-evolution} summarises the architectural changes verified in the repository history.
+
+\begin{table}[H]
+\centering
+\small\setstretch{1.0}\renewcommand{\arraystretch}{1.08}
+\caption{Selected architectural changes after the midterm}
+\label{tab:design-evolution}
+\begin{tabularx}{\linewidth}{>{\raggedright\arraybackslash}p{3.15cm} Y Y}
+\toprule
+\textbf{Area} & \textbf{Before $\rightarrow$ Final design} & \textbf{Reason and trade-off} \\
+\midrule
+Generation scheduling & Synchronous batch generation $\rightarrow$ Focus-based lookahead and durable per-slot results (\href{\RepoURL/pull/127}{PR 127}). & Enables earlier entry to Review, at the cost of explicit focus-window, retry and lease-recovery logic. \\
+Exam immutability and reuse & Mutable draft versions $\rightarrow$ Frozen approved snapshot, receipt, Bank rounds and public-code mapping (\href{\RepoURL/pull/114}{PR 114}). & Ensures consistent downstream answer keys and source reuse, requiring transaction and identity handling. \\
+Question types & Single-choice only $\rightarrow$ Single-choice, true/false and short answer across the flow (\href{\RepoURL/pull/205}{PR 205}). & Matches the national exam form, requiring type-aware validation, print layout and OMR grading. \\
+Mathematical reliability & Basic syntax/CAS checks $\rightarrow$ Additional solution recomputation and duplicate-candidate checks (\href{\RepoURL/pull/222}{PR 222}). & Catches more flawed outputs before Review, while extra computation and retries can increase latency. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+These changes preserve teacher approval as the release gate while moving more consistency checks into the system.
+The assessment in \cref{ch:eval} reports generation success and correctness alongside processing time.
