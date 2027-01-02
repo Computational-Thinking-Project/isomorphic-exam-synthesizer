@@ -1,5 +1,5 @@
 % =====================================================================
-%  Chapter 4 -- Data Storage and Management                   Owner: Nhật Quỳnh
+%  Chapter 4 -- Data Storage and Management                      Owner: Nhật Quỳnh
 % =====================================================================
 \chapter{Data Storage and Management}
 \label{ch:data}
@@ -41,10 +41,11 @@ Answer sheets, student IDs and scores & Teacher, OMR, grader & Sensitive persona
 
 Account identity comes from Supabase Auth, with a linked application profile. Settings holds eight optional defaults
 (school, subject, exam type, grade, semester, academic year, exam date and duration). Draft metadata can be edited before
-approval; saved metadata supports Bank browsing and filtering. Export uses the approved snapshot metadata, while its
-visibility settings control which fields are printed. The Bank also stores tags as a text array. Teachers access their
-own exams through owner-scoped APIs and database policies. The SSE broker retains up to 50 events per session and uses
-a default terminal retention of 900 seconds. The database remains the source of durable progress.
+approval; saved metadata supports Bank browsing and filtering. EXT exports use the approved snapshot metadata;
+legacy exports read the MVP projection. Export visibility settings select fields to print. The Bank also stores tags
+as a text array. Teachers access their own exams through owner-scoped APIs and database policies. The SSE broker retains
+up to 50 events per session and uses a default terminal retention of 900 seconds. The database remains the source of
+durable progress.
 
 % ---------------------------------------------------------------------
 \section{Data model}
@@ -76,8 +77,8 @@ The Bank model
 item from its saved rounds (sessions) and public exam codes (versions). A Bank item can hold several rounds; a round
 belongs to one item. The public code is unique within its Bank item. A draft records the chosen original or version
 and metadata. Approval saves the Bank mapping, approved snapshot and receipt together. The snapshot is keyed by
-session and holds approved questions, key mapping and metadata. Legacy rounds can lack a snapshot and require
-eligibility checks before use. The receipt references the snapshot. The export ledger uses a composite key of
+session and holds approved questions, key mapping and metadata. Legacy rounds can lack this row; their default export
+package retains its MVP identity. The receipt references the snapshot. The export ledger uses a composite key of
 session and packaging key to identify a package configuration.
 
 % ---------------------------------------------------------------------
@@ -109,7 +110,7 @@ committing the snapshot and receipt (\cref{fig:data-lifecycle}).
 \begin{figure}[H]
 \centering
 \resizebox{\linewidth}{!}{\input{figures/src/ch4_lifecycle}}
-\caption{Data collection, persistence, approval and downstream use.}
+\caption{Data lifecycle of an EXT round, from source collection to downstream use.}
 \label{fig:data-lifecycle}
 \end{figure}
 
